@@ -25,7 +25,7 @@ export const WFD_EXPLAINER_STEPS = [
   'Take the first one that looks good. You can skip as many as you like.',
 ] as const;
 export const WFD_APP_H2 = 'Get BiteClub';
-export const WFD_APP_COPY = 'A' as 'A' | 'B';
+export const WFD_APP_COPY = 'B' as 'A' | 'B'; // 2.0.0 is live in the App Store (BIT-665 / BIT-565 copy B)
 export const WFD_APP_BODY_A = 'BiteClub is an iPhone app for home cooks. Save recipes like these, cook them, and share what you made with friends.';
 export const WFD_APP_BUTTON_A = 'Get BiteClub on the App Store';
 export const WFD_APP_BODY_B = "Never ask what's for dinner again. Open BiteClub and swipe through dinner ideas, one card at a time. Browse and pick without an account.";
