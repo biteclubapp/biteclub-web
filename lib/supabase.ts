@@ -1,4 +1,5 @@
 import { needsRecipeLineage, type RecipeRow } from './seo';
+import { attachPublicLineage, fetchPublicRecipes, isRecipeId, type LineageLookup, type RecipeRpcClient } from './publicRecipe';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -21,120 +22,81 @@ function createServerClient() {
   });
 }
 
-// Ancestors deliberately exclude media. The anon client keeps RLS in effect.
+// Lineage pointers only, never content or media. Read server-side with the service role because
+// get_public_recipe does not return pointers and BIT-322 revokes anon SELECT on recipes (BIT-685).
 export const LINEAGE_SELECT = 'id,user_id,parent_recipe_id,copied_from_recipe_id,branched_from_recipe_id,original_recipe_id,original_recipes:original_recipe_id(user_id)';
-const LINEAGE_POINTERS = ['parent_recipe_id', 'copied_from_recipe_id', 'branched_from_recipe_id'] as const;
 
-export async function attachRecipeLineage(rows: RecipeRow[]): Promise<void> {
-  const catalog = new Map<string, RecipeRow>();
-  for (const row of rows) catalog.set(row.id, row);
-  for (const row of rows) {
-    for (const name of ['parent', 'copied_from', 'branched_from']) {
-      const nested = row[name] as RecipeRow | null | undefined;
-      if (nested?.id && !catalog.has(nested.id)) catalog.set(nested.id, nested);
-    }
+/** Service-role pointer lookup for the same-author lineage check. Null on any failure (fails closed). */
+export const lookupRecipeLineage: LineageLookup = async (ids) => {
+  try {
+    const { data, error } = await createServerClient().from('recipes').select(LINEAGE_SELECT).in('id', ids);
+    if (error) return null;
+    return (data ?? []) as unknown as RecipeRow[];
+  } catch {
+    return null;
   }
-  const attempted = new Set<string>();
-  // Embedded nodes count as the first hop; the verifier enforces the exact per-root depth cap.
-  for (let depth = 0; depth < 20; depth++) {
-    const missing = new Set<string>();
-    for (const node of catalog.values()) {
-      for (const key of LINEAGE_POINTERS) {
-        const id = node[key];
-        if (typeof id === 'string' && id && !catalog.has(id) && !attempted.has(id)) missing.add(id);
-      }
-    }
-    if (!missing.size) break;
-    const ids = [...missing];
-    for (let offset = 0; offset < ids.length; offset += 200) {
-      const batch = ids.slice(offset, offset + 200);
-      batch.forEach(id => attempted.add(id));
-      try {
-        const { data, error } = await supabase.from('recipes').select(LINEAGE_SELECT).in('id', batch);
-        if (!error) for (const node of (data ?? []) as unknown as RecipeRow[]) catalog.set(node.id, node);
-      } catch {
-        // Missing ancestors remain absent, so visibility fails closed.
-      }
-    }
-  }
-  for (const row of rows) row.__lineage = catalog;
+};
+
+const rpcClient = supabase as unknown as RecipeRpcClient;
+
+/** Recipes by id through get_public_recipe, with the lineage check attached for indexable-author rows. */
+export async function fetchPublicRecipesWithLineage(ids: readonly string[]): Promise<{ rows: RecipeRow[]; failed: boolean; lineageFailed: boolean }> {
+  const result = await fetchPublicRecipes(rpcClient, ids);
+  const { lookupFailed } = await attachPublicLineage(result.rows, row => needsRecipeLineage(row), lookupRecipeLineage);
+  return { ...result, lineageFailed: lookupFailed };
 }
 
-// Type for recipe data
+/**
+ * Sitemap candidates: ids only, for the indexable authors, via the service role (BIT-685). Each id is then read
+ * through get_public_recipe, so nothing here is rendered. Null on any failure.
+ */
+export async function listAuthorRecipeIds(authorIds: readonly string[]): Promise<string[] | null> {
+  try {
+    const { data, error } = await createServerClient()
+      .from('recipes')
+      .select('id')
+      .in('user_id', [...authorIds])
+      .order('created_at', { ascending: false })
+      .limit(5000);
+    if (error) return null;
+    return ((data ?? []) as Array<{ id: unknown }>).flatMap(r => (typeof r.id === 'string' ? [r.id] : []));
+  } catch {
+    return null;
+  }
+}
+
+// Type for recipe data (mapped from get_public_recipe by lib/publicRecipe.ts publicRecipeRow).
 export interface Recipe {
   id: string;
   title: string;
-  description?: string;
-  notes?: string;
-  source?: string;
-  rating?: number;
+  source?: string | null;
   ingredients_text?: string[];
   instructions?: any;
-  prep_time?: number;
-  cook_time?: number;
-  servings?: number;
+  prep_time?: number | null;
+  cook_time?: number | null;
+  servings?: number | null;
   created_at: string;
   user_id: string;
   profiles?: {
-    username?: string;
-    full_name?: string;
-    avatar_url?: string;
+    username?: string | null;
+    avatar_url?: string | null;
   };
   recipe_media?: Array<{
     media_uri: string;
     media_type: string | null;
   }>;
-  original_recipes?: {
-    user_id?: string | null;
-    original_recipe_media?: Array<{
-      media_uri: string;
-      media_type: string | null;
-    }> | null;
-  } | null;
-  // Other columns (is_deleted, …) come through `*` and are read by lib/seo.ts recipeVisibility.
   [column: string]: unknown;
 }
 
 /**
- * A recipe row with author and media, via the anon client (RLS applies). Callers must still gate on
- * lib/seo.ts recipeVisibility: this returns soft-deleted and non-public rows too. Never logs the row.
+ * The recipe for `id` via get_public_recipe (anon; only rows decide_recipe_visible allows), or null for a
+ * bad id, no visible row or an RPC error. Callers 404 on null and still gate indexing on recipeVisibility.
+ * Never logs the row.
  */
 export async function fetchRecipe(id: string): Promise<Recipe | null> {
-  const { data, error } = await supabase
-    .from('recipes')
-    .select(`
-      *,
-      parent:parent_recipe_id (${LINEAGE_SELECT}),
-      copied_from:copied_from_recipe_id (${LINEAGE_SELECT}),
-      branched_from:branched_from_recipe_id (${LINEAGE_SELECT}),
-      profiles!recipes_user_id_fkey (
-        username,
-        full_name,
-        avatar_url
-      ),
-      recipe_media (
-        media_uri,
-        media_type
-      ),
-      original_recipes:original_recipe_id (
-        user_id,
-        original_recipe_media (
-          media_uri,
-          media_type
-        )
-      )
-    `)
-    .eq('id', id)
-    .maybeSingle();
-
-  if (error) {
-    console.error('Recipe fetch failed:', error.code);
-    return null;
-  }
-  const row = (data as Recipe | null) ?? null;
-  // Non-allowlisted authors are always unlisted (recipeVisibility never reads their lineage), so skip the walk.
-  if (row && needsRecipeLineage(row as RecipeRow)) await attachRecipeLineage([row as RecipeRow]);
-  return row;
+  if (!isRecipeId(id)) return null;
+  const { rows } = await fetchPublicRecipesWithLineage([id]);
+  return (rows[0] as Recipe | undefined) ?? null;
 }
 
 // Type for club data

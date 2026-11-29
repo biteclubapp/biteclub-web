@@ -51,7 +51,8 @@ export function resolveDinnerPool(rows: readonly RecipeRow[], failed: boolean): 
     if (!isPositiveMinutes(prep) || !isPositiveMinutes(cook)) continue;
     const totalMin = prep + cook;
     const servings = typeof row.servings === 'number' && row.servings > 0 ? row.servings : dish.servings;
-    const username = String(row.profiles?.username ?? 'will').replace(/^@/, '') || 'will';
+    // get_public_recipe author_username (BIT-685); never profiles or full_name.
+    const username = String(row.author_username ?? 'will').replace(/^@/, '') || 'will';
     cards.push({
       id: row.id,
       title: String(row.title ?? dish.title).trim() || dish.title,
