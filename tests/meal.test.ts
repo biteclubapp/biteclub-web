@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import {
-  acceptPublicMeal, fetchPublicMeal, isMealId, MEAL_NOT_FOUND_METADATA, mealBaseUrl, mealMetadata, mealView,
+  acceptPublicMeal, fetchPublicMeal, isMealId, MEAL_FALLBACK_TITLE, MEAL_NOT_FOUND_METADATA, mealBaseUrl, mealMetadata, mealView,
   type MealRpcClient, type PublicMealRow,
 } from '../lib/meal.ts';
 
@@ -129,7 +129,7 @@ test('mapping: title, description, author, avatar and image', () => {
   });
   assert.equal(mealView(row({ recipes: [] })).title, 'Sunday sauce');
   assert.equal(mealView(row({ recipes: [{ recipe_id: 'r1', title: '  ' }] })).title, 'Sunday sauce');
-  assert.equal(mealView(row({ recipes: null, caption: null })).title, 'Delicious Meal');
+  assert.equal(mealView(row({ recipes: null, caption: null })).title, 'A dish on BiteClub');
   assert.equal(mealView(row({ description: null })).description, null);
   assert.equal(mealView(row({ author_avatar_url: null })).avatarUrl, null);
 });
@@ -172,4 +172,25 @@ test('not-found metadata says nothing about the meal', () => {
   assert.equal(mealBaseUrl(undefined), BASE);
   assert.equal(mealBaseUrl(''), BASE);
   assert.equal(mealBaseUrl('https://www.biteclub.fun'), 'https://www.biteclub.fun');
+});
+
+test('empty or whitespace recipe title and caption fall back to "A dish on BiteClub" in the h1 and OG/Twitter title', () => {
+  assert.equal(MEAL_FALLBACK_TITLE, 'A dish on BiteClub');
+  const blanks: Array<string | null> = ['', ' ', '  \t\n ', null];
+  for (const title of blanks) {
+    for (const caption of blanks) {
+      for (const recipes of [[{ recipe_id: 'r1', title }], [], null]) {
+        const view = mealView(row({ recipes, caption }));
+        assert.equal(view.title, 'A dish on BiteClub');
+        const meta = mealMetadata(view, ID, null, BASE);
+        assert.equal(meta.title, 'A dish on BiteClub | BiteClub');
+        assert.equal(meta.openGraph.title, 'A dish on BiteClub');
+        assert.equal(meta.openGraph.images[0].alt, 'A dish on BiteClub');
+        assert.equal(meta.twitter.title, 'A dish on BiteClub');
+      }
+    }
+  }
+  // A non-blank caption still wins over the fallback, and a non-blank recipe title over the caption.
+  assert.equal(mealView(row({ recipes: [{ recipe_id: 'r1', title: ' ' }], caption: 'Tacos' })).title, 'Tacos');
+  assert.equal(mealView(row({ recipes: [{ recipe_id: 'r1', title: 'Birria' }], caption: ' ' })).title, 'Birria');
 });

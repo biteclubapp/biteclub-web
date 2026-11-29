@@ -93,11 +93,14 @@ export async function fetchPublicMeal(client: MealRpcClient, id: string): Promis
   }
 }
 
+/** Title when both recipes[0].title and caption are empty or whitespace, so the h1 and OG title are never empty. */
+export const MEAL_FALLBACK_TITLE = 'A dish on BiteClub';
+
 export function mealView(row: PublicMealRow): MealView {
   const first = Array.isArray(row.media) ? row.media[0] : undefined;
   const recipe = Array.isArray(row.recipes) ? row.recipes[0] : undefined;
   return {
-    title: text(recipe?.title) || text(row.caption) || 'Delicious Meal',
+    title: text(recipe?.title) || text(row.caption) || MEAL_FALLBACK_TITLE,
     description: text(row.description),
     author: text(row.author_username) || 'BiteClub User',
     avatarUrl: text(row.author_avatar_url),
