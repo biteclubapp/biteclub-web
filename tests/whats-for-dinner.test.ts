@@ -48,13 +48,14 @@ test('route, exact copy, www canonical and sitemap inclusion preserve pick exclu
   assert.equal(WFD_DESCRIPTION, "Can't decide what to make for dinner? Tap once for a real home-cooked recipe with photos and steps, and skip until one looks good. No sign-up needed.");
   assert.equal(WFD_OG_TITLE, "What's for dinner tonight?");
   assert.equal(WFD_OG_DESCRIPTION, 'Tap once for a real home-cooked dinner with photos and steps. Not feeling it? Skip to the next.');
-  assert.equal(WFD_APP_COPY, 'A');
+  assert.equal(WFD_APP_COPY, 'B');
   assert.equal(WFD_APP_ALREADY, 'Already have BiteClub? Open a recipe and tap Open in BiteClub.');
   assert.doesNotMatch(WFD_APP_ALREADY, /above/);
   assert.deepEqual(appCopy(), {
-    body: 'BiteClub is an iPhone app for home cooks. Save recipes like these, cook them, and share what you made with friends.',
-    button: 'Get BiteClub on the App Store',
+    body: "Never ask what's for dinner again. Open BiteClub and swipe through dinner ideas, one card at a time. Browse and pick without an account.",
+    button: 'Get the app',
   });
+  assert.doesNotMatch(appCopy().body, /learns your taste|cook without an account/i);
   assert.equal(siteUrl(WFD_PATH), 'https://www.biteclub.fun/whats-for-dinner');
   const urls = staticSitemapRows().map(row => row.url);
   assert.ok(urls.includes(siteUrl(WFD_PATH)));
