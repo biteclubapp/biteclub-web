@@ -107,3 +107,31 @@ export const menu = [
     "section": "desserts"
   }
 ] as const;
+
+/**
+ * Published @kitchen recipe id per menu slug (BIT-685). The live lookup calls get_public_recipe for these ids only;
+ * there is no title search. Prod has no published @kitchen recipes as of 2026-11-29, so every slot is null and the
+ * page uses the static menu. The publish runbook fills an id here after the recipe is live and indexable.
+ */
+export const KITCHEN_RECIPE_IDS: Readonly<Record<(typeof menu)[number]['slug'], string | null>> = {
+  'herb-roasted-turkey-breast': null,
+  'make-ahead-turkey-gravy': null,
+  'sage-onion-stuffing': null,
+  'cranberry-orange-sauce': null,
+  'green-bean-casserole': null,
+  'maple-roasted-sweet-potatoes': null,
+  'crispy-roasted-brussels-sprouts': null,
+  'wild-rice-stuffed-butternut-squash': null,
+  'turkey-cranberry-sandwich': null,
+  'skillet-turkey-pot-pie': null,
+  'leftover-turkey-enchiladas': null,
+  'pecan-pie': null,
+  'chocolate-chess-pie': null,
+};
+
+export function kitchenRecipeIds(): string[] {
+  return menu.flatMap(dish => {
+    const id = KITCHEN_RECIPE_IDS[dish.slug];
+    return id ? [id] : [];
+  });
+}

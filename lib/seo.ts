@@ -28,7 +28,7 @@ export type RecipeRow = {
   created_at?: string | null;
   updated_at?: string | null;
   user_id?: string | null;
-  profiles?: { username?: string | null; full_name?: string | null } | null;
+  profiles?: { username?: string | null; full_name?: string | null; avatar_url?: string | null } | null;
   recipe_media?: Array<{ media_uri: string; media_type: string | null }> | null;
   original_recipes?: { user_id?: string | null; original_recipe_media?: Array<{ media_uri: string; media_type: string | null }> | null } | null;
   [column: string]: unknown;
@@ -44,6 +44,10 @@ const LINEAGE_LINKS = [
 /** Attached __lineage catalog supplies ancestors beyond the embedded first hop. Unknown ownership fails closed. */
 export function sameAuthorLineage(row: RecipeRow): boolean {
   if (typeof row.user_id !== 'string' || !row.user_id) return false;
+  // Set by lib/publicRecipe.ts attachPublicLineage when the server-side pointer lookup failed (BIT-685).
+  if (row.__lineage_unverified === true) return false;
+  // Verdict of the server-side walk (attachPublicLineage), which keeps the catalog off the returned row.
+  if (typeof row.__lineage_same_author === 'boolean') return row.__lineage_same_author;
   const catalog = row.__lineage as LineageCatalog | undefined;
   const active = new Set<string>();
   function walk(node: RecipeRow, depth: number): boolean {
@@ -176,7 +180,8 @@ export function isoDuration(minutes: unknown): string | undefined {
 
 /** schema.org Recipe for an indexable recipe. Missing optional fields are omitted, never invented. */
 export function recipeJsonLd(row: RecipeRow): Record<string, unknown> {
-  const authorName = row.profiles?.username?.trim() || row.profiles?.full_name?.trim();
+  // Username only: author_full_name is never rendered (BIT-685).
+  const authorName = row.profiles?.username?.trim();
   const prep = isoDuration(row.prep_time);
   const cook = isoDuration(row.cook_time);
   const total = prep && cook ? isoDuration((row.prep_time as number) + (row.cook_time as number)) : undefined;

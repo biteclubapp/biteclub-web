@@ -33,9 +33,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   }
 
   const indexable = visibility === 'indexable';
-  const author = recipe.profiles?.username || recipe.profiles?.full_name || 'BiteClub User';
+  const author = recipe.profiles?.username || 'BiteClub User';
   const title = `${recipe.title} | BiteClub`;
-  const description = recipe.description || `Check out this recipe from ${author} on BiteClub`;
+  // get_public_recipe has no description (public.recipes has no such column either).
+  const description = `Check out this recipe from ${author} on BiteClub`;
   const canonical = recipeCanonical(recipe.id);
 
   // Indexable recipes use the stable same-origin cover (Google recrawls it later). Link-only recipes keep the
@@ -116,7 +117,7 @@ export default async function RecipePage({
     }
   }
 
-  const author = recipe.profiles?.username || recipe.profiles?.full_name || 'BiteClub User';
+  const author = recipe.profiles?.username || 'BiteClub User';
   const ingredients = ingredientLines(recipe.ingredients_text);
   const steps = instructionSteps(recipe.instructions);
 
@@ -197,9 +198,6 @@ export default async function RecipePage({
 
           <h1 className="text-3xl lg:text-4xl font-bold mb-3" style={{ color: '#3D352E' }}>{recipe.title}</h1>
           
-          {recipe.description && (
-            <p className="text-base mb-4" style={{ color: '#3D352E', opacity: 0.7 }}>{recipe.description}</p>
-          )}
 
           {/* Source */}
           {recipe.source && (() => {
@@ -289,7 +287,7 @@ export default async function RecipePage({
           </div>
         </div>
 
-        {/* Notes */}
+        {/* Notes (get_public_recipe.notes, BIT-699; absent before that migration is pushed) */}
         {recipe.notes && (
           <div className="mb-6 p-5 bg-gray-50 rounded-xl">
             <h2 className="text-xl font-bold mb-3" style={{ color: '#3D352E' }}>Notes</h2>
