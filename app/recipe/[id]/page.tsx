@@ -287,6 +287,14 @@ export default async function RecipePage({
           </div>
         </div>
 
+        {/* Notes (get_public_recipe.notes, BIT-699; absent before that migration is pushed) */}
+        {recipe.notes && (
+          <div className="mb-6 p-5 bg-gray-50 rounded-xl">
+            <h2 className="text-xl font-bold mb-3" style={{ color: '#3D352E' }}>Notes</h2>
+            <p className="text-base whitespace-pre-wrap" style={{ color: '#3D352E' }}>{recipe.notes}</p>
+          </div>
+        )}
+
         {/* Ingredients & Instructions - Two Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           {/* Ingredients */}

@@ -1,5 +1,10 @@
+// Holds the service-role client: a client-component import must fail the build, never ship the key path.
+import 'server-only';
 import { needsRecipeLineage, type RecipeRow } from './seo';
-import { attachPublicLineage, fetchPublicRecipes, isRecipeId, type LineageLookup, type RecipeRpcClient } from './publicRecipe';
+import {
+  attachPublicLineage, fetchPublicRecipes, isRecipeId, listPublicRecipeIds,
+  type LineageLookup, type RecipeIdsRpcClient, type RecipeRpcClient,
+} from './publicRecipe';
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -47,10 +52,15 @@ export async function fetchPublicRecipesWithLineage(ids: readonly string[]): Pro
 }
 
 /**
- * Sitemap candidates: ids only, for the indexable authors, via the service role (BIT-685). Each id is then read
- * through get_public_recipe, so nothing here is rendered. Null on any failure.
+ * Sitemap candidates: ids only, for the indexable authors, via the anon list_public_recipe_ids RPC (BIT-699),
+ * falling back to the service-role select('id') while that RPC is absent. Each id is then read through
+ * get_public_recipe, so nothing here is rendered. Null on any failure.
  */
 export async function listAuthorRecipeIds(authorIds: readonly string[]): Promise<string[] | null> {
+  return listPublicRecipeIds(supabase as unknown as RecipeIdsRpcClient, authorIds, () => selectAuthorRecipeIds(authorIds));
+}
+
+async function selectAuthorRecipeIds(authorIds: readonly string[]): Promise<string[] | null> {
   try {
     const { data, error } = await createServerClient()
       .from('recipes')
@@ -70,6 +80,7 @@ export interface Recipe {
   id: string;
   title: string;
   source?: string | null;
+  notes?: string | null;
   ingredients_text?: string[];
   instructions?: any;
   prep_time?: number | null;

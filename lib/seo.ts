@@ -46,6 +46,8 @@ export function sameAuthorLineage(row: RecipeRow): boolean {
   if (typeof row.user_id !== 'string' || !row.user_id) return false;
   // Set by lib/publicRecipe.ts attachPublicLineage when the server-side pointer lookup failed (BIT-685).
   if (row.__lineage_unverified === true) return false;
+  // Verdict of the server-side walk (attachPublicLineage), which keeps the catalog off the returned row.
+  if (typeof row.__lineage_same_author === 'boolean') return row.__lineage_same_author;
   const catalog = row.__lineage as LineageCatalog | undefined;
   const active = new Set<string>();
   function walk(node: RecipeRow, depth: number): boolean {
