@@ -1,70 +1,34 @@
 import { supabase } from '@/lib/supabase';
 import { signImageUrl } from '@/lib/imageUrl';
+import {
+  fetchPublicMeal, MEAL_NOT_FOUND_METADATA, mealBaseUrl, mealMetadata, mealView, type MealRpcClient, type MealView,
+} from '@/lib/meal';
 import { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import StickyBanner from './StickyBanner';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/id6748471652';
 
-interface Meal {
-  id: string;
-  name?: string;
-  created_at: string;
-  user_id: string;
-  recipe_id?: string;
-  profiles?: {
-    username?: string;
-    full_name?: string;
-    avatar_url?: string;
-  };
-  recipes?: {
-    title?: string;
-    description?: string;
-  };
-  meal_media?: Array<{
-    media_uri: string;
-    media_type: string | null;
-  }>;
-}
-
-async function getMeal(id: string): Promise<Meal | null> {
-  console.log('🔍 Fetching meal:', id);
-  
-  const { data, error } = await supabase
-    .from('meals')
-    .select(`
-      *,
-      profiles!meals_user_id_fkey (
-        username,
-        full_name,
-        avatar_url
-      ),
-      recipes (
-        title,
-        description
-      ),
-      meal_media (
-        media_uri,
-        media_type
-      )
-    `)
-    .eq('id', id)
-    .single();
-
-  if (error) {
-    console.error('❌ Supabase error:', error);
-    return null;
+// BIT-682: the only read is the get_public_meal RPC (anon key). It returns no row for deleted,
+// banned-author, private-club or unknown meals, so all of those 404 the same way. One RPC call and
+// one signature per request, shared by generateMetadata and the page.
+const getMeal = cache(async (id: string): Promise<{ view: MealView; imageUrl: string | null } | null> => {
+  const row = await fetchPublicMeal(supabase as unknown as MealRpcClient, id);
+  if (!row) return null;
+  const view = mealView(row);
+  let imageUrl: string | null = null;
+  // Sign only media[0] from the RPC result, and only when it is an image.
+  if (view.imageId) {
+    try {
+      imageUrl = await signImageUrl(view.imageId);
+    } catch {
+      console.error('Failed to sign meal image URL');
+    }
   }
-  
-  if (!data) {
-    console.log('❌ No meal found for ID:', id);
-    return null;
-  }
-
-  console.log('✅ Meal found');
-  return data as Meal;
-}
+  return { view, imageUrl };
+});
 
 // Generate Open Graph metadata for social sharing
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -72,53 +36,10 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const meal = await getMeal(id);
 
   if (!meal) {
-    return {
-      title: 'Meal not found | BiteClub',
-    };
+    return { ...MEAL_NOT_FOUND_METADATA };
   }
 
-  const author = meal.profiles?.username || meal.profiles?.full_name || 'BiteClub User';
-  const mealTitle = meal.recipes?.title || meal.name || 'Delicious Meal';
-  const title = `${mealTitle} | BiteClub`;
-  const description = meal.recipes?.description || `Check out this meal from ${author} on BiteClub`;
-
-  // Generate signed URL for private Cloudflare Images
-  const imageUri = meal.meal_media?.[0]?.media_uri;
-
-  let imageUrl = `${process.env.NEXT_PUBLIC_BASE_URL || 'https://biteclub.fun'}/tomato.png`;
-  if (imageUri) {
-    try {
-      imageUrl = await signImageUrl(imageUri);
-    } catch (error) {
-      console.error('Failed to sign meal image URL:', error);
-      // Fall back to tomato.png on error
-    }
-  }
-
-  return {
-    title,
-    description,
-    openGraph: {
-      title: mealTitle,
-      description,
-      images: [
-        {
-          url: imageUrl,
-          width: 1200,
-          height: 630,
-          alt: mealTitle,
-        },
-      ],
-      url: `${process.env.NEXT_PUBLIC_BASE_URL || 'https://biteclub.fun'}/meal/${id}`,
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: mealTitle,
-      description,
-      images: [imageUrl],
-    },
-  };
+  return mealMetadata(meal.view, id, meal.imageUrl, mealBaseUrl(process.env.NEXT_PUBLIC_BASE_URL));
 }
 
 export default async function MealPage({ params }: { params: Promise<{ id: string }> }) {
@@ -129,21 +50,8 @@ export default async function MealPage({ params }: { params: Promise<{ id: strin
     notFound();
   }
 
-  // Generate signed URL for private Cloudflare images
-  const imageUri = meal.meal_media?.[0]?.media_uri;
-
-  let imageUrl: string | null = null;
-  if (imageUri) {
-    try {
-      imageUrl = await signImageUrl(imageUri);
-    } catch (error) {
-      console.error('Failed to sign meal image URL for display:', error);
-      // imageUrl remains null, image won't render
-    }
-  }
-
-  const author = meal.profiles?.username || meal.profiles?.full_name || 'BiteClub User';
-  const mealTitle = meal.recipes?.title || meal.name || 'Delicious Meal';
+  const { imageUrl } = meal;
+  const { author, avatarUrl, title: mealTitle, description } = meal.view;
 
   return (
     <div className="min-h-screen bg-white">
@@ -191,9 +99,9 @@ export default async function MealPage({ params }: { params: Promise<{ id: strin
         {/* Meal Header */}
         <div className="mb-6">
           <div className="flex items-center space-x-3 mb-4">
-            {meal.profiles?.avatar_url ? (
+            {avatarUrl ? (
               <img 
-                src={meal.profiles.avatar_url} 
+                src={avatarUrl} 
                 alt={author}
                 className="w-10 h-10 rounded-full"
               />
@@ -209,8 +117,8 @@ export default async function MealPage({ params }: { params: Promise<{ id: strin
 
           <h1 className="text-3xl lg:text-4xl font-bold mb-3" style={{ color: '#3D352E' }}>{mealTitle}</h1>
           
-          {meal.recipes?.description && (
-            <p className="text-base mb-4" style={{ color: '#3D352E', opacity: 0.7 }}>{meal.recipes.description}</p>
+          {description && (
+            <p className="text-base mb-4" style={{ color: '#3D352E', opacity: 0.7 }}>{description}</p>
           )}
         </div>
 
