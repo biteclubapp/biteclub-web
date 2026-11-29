@@ -126,7 +126,7 @@ const LINEAGE_FIELDS = [...POINTERS, 'original_recipe_id', 'original_recipes'] a
  * Same-author lineage for rows that need it (allowlisted authors), via a server-side lookup of pointer
  * columns only. The RPC row's own pointers come from the lookup too. If the lookup fails, or the root's
  * owner doesn't match the RPC author, the row is marked __lineage_unverified and can't be indexable.
- * `lookupFailed` lets callers with a static fallback (whats-for-dinner) use it instead of an empty page.
+ * `lookupFailed` is informational; callers must not treat it as a reason to show unverified or fallback rows.
  */
 export async function attachPublicLineage(rows: RecipeRow[], needsLineage: (row: RecipeRow) => boolean, lookup: LineageLookup): Promise<{ lookupFailed: boolean }> {
   const targets = rows.filter(needsLineage);

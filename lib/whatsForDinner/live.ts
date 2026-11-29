@@ -6,9 +6,10 @@ import { resolveDinnerPool, type DinnerCard } from './resolve';
 // BIT-685: one get_public_recipe call per pinned pool id (no anon recipes/profiles read).
 export const loadDinnerPool = cache(async (): Promise<DinnerCard[]> => {
   try {
-    const { rows, failed, lineageFailed } = await fetchPublicRecipesWithLineage(pool.map(dish => dish.id));
-    // Lookup failures use the pinned fallback, as a failed query did before, rather than an empty picker.
-    return resolveDinnerPool(rows, failed || lineageFailed);
+    const { rows, failed } = await fetchPublicRecipesWithLineage(pool.map(dish => dish.id));
+    // Only a total RPC failure uses the pinned fallback. A lineage-lookup failure stays fail-closed: those rows
+    // are unverified, so resolveDinnerPool drops them, and RPC-excluded ids are never resurrected (Codex P1).
+    return resolveDinnerPool(rows, failed);
   } catch {
     return resolveDinnerPool([], true);
   }

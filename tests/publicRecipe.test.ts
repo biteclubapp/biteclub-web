@@ -206,13 +206,17 @@ test('thanksgiving: one pinned id slot per menu slug, none invented, and live ro
 test('whats-for-dinner: RPC per pool id and author_username, never profiles', () => {
   const live = readFileSync(new URL('../lib/whatsForDinner/live.ts', import.meta.url), 'utf8');
   assert.match(live, /fetchPublicRecipesWithLineage\(pool\.map\(dish => dish\.id\)\)/);
-  assert.match(live, /resolveDinnerPool\(rows, failed \|\| lineageFailed\)/);
+  assert.match(live, /resolveDinnerPool\(rows, failed\)/);
+  assert.doesNotMatch(live, /lineageFailed/);
   const dish = pool[0];
   const row: RecipeRow = { ...publicRecipeRow(rpcRow({ recipe_id: dish.id, author_username: '@chef' })), profiles: { username: 'someone-else' } };
   row.__lineage = new Map([[dish.id, { id: dish.id, user_id: WILL_USER_ID }]]);
   const cards = resolveDinnerPool([row], false);
   assert.equal(cards.length, 1);
   assert.equal(cards[0].username, 'chef');
+  // Lineage lookup failed: the row is unverified and dropped, and no pinned fallback cards appear.
+  const unverified: RecipeRow = { ...publicRecipeRow(rpcRow({ recipe_id: dish.id })), __lineage_unverified: true };
+  assert.deepEqual(resolveDinnerPool([unverified], false), []);
 });
 
 test('public pages have no anon recipes/profiles table reads or embeds', () => {
