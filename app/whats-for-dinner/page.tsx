@@ -98,11 +98,6 @@ export default async function WhatsForDinnerPage() {
         <p className="text-lg leading-relaxed max-w-2xl mb-8">{WFD_LEDE}</p>
         {recipes.length > 0 && <DinnerPicker recipes={recipes} initialIndex={initialIndex} />}
       </section>
-      <section className="rounded-2xl bg-stone-50 p-6 sm:p-8 mb-12" aria-labelledby="app-heading">
-        <h2 id="app-heading" className="text-2xl font-bold mb-3">{WFD_APP_H2}</h2>
-        <p className="mb-5 leading-relaxed">{copy.body}</p>
-        <WfdStoreLink placement="inline" className={button} already={WFD_APP_ALREADY}>{copy.button}</WfdStoreLink>
-      </section>
       {recipes.length > 0 && (
         <section className="mb-12" aria-labelledby="shortlist">
           <h2 id="shortlist" className="text-2xl font-bold mb-5">{WFD_SHORTLIST_H2}</h2>
@@ -131,6 +126,11 @@ export default async function WhatsForDinnerPage() {
           </div>
         </section>
       )}
+      <section className="rounded-2xl bg-stone-50 p-6 sm:p-8 mb-12" aria-labelledby="app-heading">
+        <h2 id="app-heading" className="text-2xl font-bold mb-3">{WFD_APP_H2}</h2>
+        <p className="mb-5 leading-relaxed">{copy.body}</p>
+        <WfdStoreLink placement="inline" className={button} already={WFD_APP_ALREADY}>{copy.button}</WfdStoreLink>
+      </section>
       <section className="mb-12 max-w-2xl" aria-labelledby="explainer">
         <h2 id="explainer" className="text-2xl font-bold mb-5">{WFD_EXPLAINER_H2}</h2>
         <ol className="list-decimal pl-5 space-y-3 leading-relaxed">
@@ -149,8 +149,6 @@ export default async function WhatsForDinnerPage() {
     </main>
     <footer className="border-t p-6 text-center text-sm text-stone-600">
       <a href="/" className={focusRing}>BiteClub</a>
-      {' · '}
-      <a href="/thanksgiving" className={focusRing}>Thanksgiving menu</a>
       {' · '}
       <a href="/privacy" className={focusRing}>Privacy</a>
       {' · '}

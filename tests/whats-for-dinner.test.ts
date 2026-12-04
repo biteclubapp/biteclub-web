@@ -184,12 +184,12 @@ test('time filters stay visible when the 30-minute set is empty', () => {
   assert.equal(filterByTime([{ totalMin: 45 }, { totalMin: 60 }], '30').length, 0);
 });
 
-test('Get BiteClub section sits under the picker, before the shortlist', () => {
+test('shortlist sits between the picker and Get BiteClub section', () => {
   const src = readFileSync(new URL('../app/whats-for-dinner/page.tsx', import.meta.url), 'utf8');
   const app = src.indexOf('aria-labelledby="app-heading"');
   const shortlist = src.indexOf('aria-labelledby="shortlist"');
   const picker = src.indexOf('<DinnerPicker');
-  assert.ok(picker >= 0 && app > picker && shortlist > app);
+  assert.ok(picker >= 0 && shortlist > picker && app > shortlist);
   assert.equal(src.split('aria-labelledby="app-heading"').length - 1, 1);
 });
 
@@ -213,4 +213,28 @@ test('CoverImage falls back without a hydration gap and checks failed first pain
   assert.match(src, /FALLBACK_IMAGE_URL/);
   assert.match(src, /dangerouslySetInnerHTML/);
   assert.match(src, /className="contents"/);
+});
+
+
+test('recipe banner links to dinner and retains the app button', () => {
+  const src = readFileSync(new URL('../app/recipe/[id]/StickyBanner.tsx', import.meta.url), 'utf8');
+  assert.match(src, /<a href="\/whats-for-dinner"[^>]*>What&apos;s for dinner tonight\?<\/a>/);
+  assert.match(src, /<StoreLink[\s\S]*?placement="banner"[\s\S]*?>\s*Get the App\s*<\/StoreLink>/);
+});
+
+test('home and recipe footers use the dinner question, with one home body link', () => {
+  const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  const recipe = readFileSync(new URL('../app/recipe/[id]/page.tsx', import.meta.url), 'utf8');
+  const link = /<a href="\/whats-for-dinner"[^>]*>What&apos;s for dinner tonight\?<\/a>/g;
+  for (const src of [home, recipe]) {
+    assert.equal([...src.slice(src.indexOf('<footer')).matchAll(link)].length, 1);
+    assert.doesNotMatch(src, />Dinner ideas<\/a>/);
+  }
+  assert.equal([...home.slice(0, home.indexOf('<footer')).matchAll(link)].length, 1);
+  assert.equal([...home.slice(home.indexOf('<footer')).matchAll(link)].length, 1);
+});
+
+test('dinner page no longer links to Thanksgiving', () => {
+  const src = readFileSync(new URL('../app/whats-for-dinner/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /href="\/thanksgiving"/);
 });

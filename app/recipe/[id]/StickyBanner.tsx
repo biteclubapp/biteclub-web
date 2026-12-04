@@ -14,9 +14,12 @@ export default function StickyBanner({ storeHref, ct, shareId }: Props) {
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-white border-t-2 border-gray-200 shadow-lg z-40 animate-slide-up">
       <div className="max-w-4xl mx-auto px-6 py-3 flex items-center justify-between gap-4">
-        <h3 className="text-base font-bold flex-1" style={{ color: '#3D352E' }}>
-          Want to see more recipes like this?
-        </h3>
+        <div className="flex-1">
+          <h3 className="text-base font-bold" style={{ color: '#3D352E' }}>
+            Want to see more recipes like this?
+          </h3>
+          <a href="/whats-for-dinner" className="text-sm text-[#c71c39] underline underline-offset-4">What&apos;s for dinner tonight?</a>
+        </div>
         <StoreLink
           href={storeHref}
           ct={ct}
