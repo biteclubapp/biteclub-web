@@ -236,7 +236,7 @@ test('capture sanitizes current, referring and custom URLs before returning the 
   };
   const body = buildCapture(input);
   assert.ok(body);
-  assert.equal(body.properties.$current_url, 'https://www.biteclub.fun/recipe/123?ct=web_recipe&s=aB3dE6gH&utm_source=ig');
+  assert.equal(body.properties.$current_url, '/recipe/123?ct=web_recipe&s=aB3dE6gH&utm_source=ig');
   assert.equal(body.properties.$referrer, 'https://www.google.com');
   assert.equal(body.properties.$referring_domain, 'www.google.com');
   assert.equal(body.properties.destination, 'https://example.com/join?ct=pin_recipe');
@@ -249,12 +249,30 @@ test('capture sanitizes current, referring and custom URLs before returning the 
   const emailUtm = buildCapture({ ...input, href: 'https://www.biteclub.fun/recipe/123?utm_source=ig&utm_content=ada@example.com' });
   assert.equal(emailUtm?.properties.utm_source, 'ig');
   assert.equal('utm_content' in (emailUtm?.properties ?? {}), false);
-  assert.equal(emailUtm?.properties.$current_url, 'https://www.biteclub.fun/recipe/123?utm_source=ig');
+  assert.equal(emailUtm?.properties.$current_url, '/recipe/123?utm_source=ig');
   for (const referrer of ['', 'ada@example.com', 'not a url', 'mailto:ada@example.com']) {
     const direct = buildCapture({ ...input, referrer });
     assert.equal(direct?.properties.$referrer, '$direct');
     assert.equal(direct?.properties.$referring_domain, '$direct');
   }
+});
+
+test('capture uses a sanitized path for overridden current URLs', () => {
+  const input = {
+    key: 'k', event: '$pageview', distinctId: 'mem-1',
+    href: 'https://www.biteclub.fun/whats-for-dinner',
+    referrer: 'https://user:password@google.com/search?q=secret',
+    properties: { $current_url: 'https://user:password@other.example/club/123?invite=secret&utm_medium=social&email=ada@example.com&ct=web_club&utm_future=x&s=aB3dE6gH&utm_content=ada@example.com&utm_source=ig&utm_campaign=dinner&utm_term=food&utm_content=post#secret' },
+  };
+  const body = buildCapture(input);
+  assert.ok(body);
+  assert.equal(body.properties.$current_url, '/club/123?utm_medium=social&ct=web_club&s=aB3dE6gH&utm_source=ig&utm_campaign=dinner&utm_term=food&utm_content=post');
+  assert.equal(body.properties.$host, 'www.biteclub.fun');
+  assert.equal(body.properties.$pathname, '/whats-for-dinner');
+  assert.equal(body.properties.$referrer, 'https://google.com');
+  const bare = buildCapture({ ...input, referrer: '', properties: { $current_url: 'https://other.example/whats-for-dinner?invite=secret#hash' } });
+  assert.equal(bare?.properties.$current_url, '/whats-for-dinner');
+  assert.equal(bare?.properties.$referrer, '$direct');
 });
 
 test('share id: 8-char base62 or null', () => {
@@ -422,7 +440,7 @@ test('club capture strips invite codes and referrer credentials, paths and queri
     href: 'https://www.biteclub.fun/club/123?invite=private-club-code',
     referrer: 'https://user:password@www.google.com/search?q=secret#hash' });
   assert.ok(body);
-  assert.equal(body.properties.$current_url, 'https://www.biteclub.fun/club/123');
+  assert.equal(body.properties.$current_url, '/club/123');
   assert.equal(body.properties.$referrer, 'https://www.google.com');
   assert.equal(body.properties.$referring_domain, 'www.google.com');
   const { api_key, ...capture } = body;
