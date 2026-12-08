@@ -153,6 +153,13 @@ export function buildCapture(input: CaptureInput): CaptureBody | null {
   };
   properties.$referrer = referrerOrigin(properties.$referrer);
   properties.$referring_domain = sanitizeAnalyticsUrl(input.referrer) ? referringDomain(input.referrer) : '$direct';
+  const currentUrl = typeof properties.$current_url === 'string' ? sanitizeAnalyticsUrl(properties.$current_url) : null;
+  if (currentUrl) {
+    const sanitized = new URL(currentUrl);
+    properties.$current_url = `${sanitized.pathname}${sanitized.search}`;
+  } else {
+    properties.$current_url = null;
+  }
   return {
     api_key: input.key,
     event: input.event,
