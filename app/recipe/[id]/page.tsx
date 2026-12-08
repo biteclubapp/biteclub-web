@@ -341,7 +341,7 @@ export default async function RecipePage({
       <StickyBanner storeHref={storeHref} ct={ct} shareId={shareId} />
 
       {/* Footer */}
-      <footer className="border-t border-gray-200 mt-16 px-6 py-6 bg-white mb-20">
+      <footer className="border-t border-gray-200 mt-16 px-6 py-6 bg-white" style={{ paddingBottom: 'calc(1.5rem + var(--recipe-sticky-bar-height, 11rem))' }}>
         <div className="max-w-4xl mx-auto text-center text-sm">
           <p className="mb-2"><a href="/whats-for-dinner" className="text-[#c71c39] font-semibold underline underline-offset-4">What&apos;s for dinner tonight?</a></p>
           <p style={{ color: '#3D352E', opacity: 0.5 }}>© 2024 BiteClub. All rights reserved.</p>

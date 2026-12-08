@@ -238,3 +238,19 @@ test('dinner page no longer links to Thanksgiving', () => {
   const src = readFileSync(new URL('../app/whats-for-dinner/page.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /href="\/thanksgiving"/);
 });
+
+
+test('recipe sticky banner measures its height and reserves footer clearance', () => {
+  const banner = readFileSync(new URL('../app/recipe/[id]/StickyBanner.tsx', import.meta.url), 'utf8');
+  const recipe = readFileSync(new URL('../app/recipe/[id]/page.tsx', import.meta.url), 'utf8');
+  const footer = recipe.slice(recipe.indexOf('<footer'), recipe.indexOf('</footer>'));
+  assert.match(banner, /getBoundingClientRect\(\)\.height/);
+  assert.match(banner, /ResizeObserver/);
+  assert.match(banner, /if \(!isVisible\) \{\s*root\.style\.setProperty\('--recipe-sticky-bar-height', '0px'\)/);
+  assert.match(banner, /setProperty\('--recipe-sticky-bar-height', `\$\{bar\.getBoundingClientRect\(\)\.height\}px`\)/);
+  assert.doesNotMatch(footer, /\bmb-20\b/);
+  assert.match(footer, /var\(--recipe-sticky-bar-height, 11rem\)/);
+  assert.match(banner, /before:absolute before:inset-x-0 before:top-1\/2 before:h-12 before:-translate-y-1\/2 before:content-\[''\]/);
+  assert.match(banner, /Want to see more recipes like this\?/);
+  assert.match(banner, /aria-label="Close"/);
+});
